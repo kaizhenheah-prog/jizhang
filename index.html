@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>电话店记账系统</title>
-    <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" href="./icon.svg">
+    <title>电话店收账系统</title>
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="记账系统">
     <meta name="theme-color" content="#10b981">
     <style>
         :root { --primary: #10b981; --primary-dark: #059669; --bg: #f1f5f9; --error: #ef4444; --warning: #f59e0b; --dark: #1e293b; --blue: #3b82f6; --purple: #8b5cf6; --tng: #0052cc; --cash: #059669; --bank: #ea580c; --debt: #dc2626; }
@@ -127,7 +129,7 @@
             <button id="nav-install-btn" onclick="handleInstallBtn()" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.6); color:white; border-radius:8px; padding:5px 10px; font-size:11px;">📲 安装</button>
             <button onclick="document.getElementById('import-file').click()" style="background:rgba(255,255,255,0.2); border:1px solid white; color:white; border-radius:8px; padding:5px 10px; font-size:11px;">导入</button>
             <button onclick="exportToCSV()" style="background:white; color:var(--primary); border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:bold;">导出</button>
-            <input type="file" id="import-file" class="hidden" accept=".csv" onchange="importCSV(this)">
+            <input type="file" id="import-file" class="hidden" accept=".json" onchange="importCSV(this)">
         </div>
     </nav>
 	
@@ -554,19 +556,42 @@
         }
 
         function exportToCSV() {
-            const h = ["时间", "分类", "姓名", "电讯商", "手机", "金额", "收款", "类型"];
-            const rws = records.map(r => [new Date(r.timestamp).toLocaleString(), r.custType, r.debtName||'-', r.telco, r.phone, r.amount.toFixed(2), r.payMethod, r.type].join(","));
-            const csv = "\uFEFF" + [h.join(","), ...rws].join("\n");
-            const b = new Blob([csv], {type:'text/csv'});
-            const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `账单_${new Date().toLocaleDateString()}.csv`; a.click();
+            const backup = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                records: records,
+                balances: balances,
+                debts: debts
+            };
+            const json = JSON.stringify(backup, null, 2);
+            const b = new Blob([json], {type: 'application/json'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = `记账备份_${new Date().toLocaleDateString('zh-CN').replace(/\//g,'-')}.json`;
+            a.click();
+            showToast("✅ 已导出全部数据");
         }
 
         function importCSV(input) {
-            const rd = new FileReader(); rd.onload = (e) => {
-                const rows = e.target.result.split('\n').slice(1);
-                rows.forEach(row => { const c = row.split(','); if(c.length>7) records.push({timestamp:new Date(c[0]).getTime()||Date.now(),custType:c[1],debtName:c[2],telco:c[3],phone:c[4],amount:parseFloat(c[5]),payMethod:c[6],type:c[7],id:Math.random()+Date.now()}); });
-                records.sort((a,b)=>b.timestamp-a.timestamp); saveData(); updateUI(); showToast("已导入");
-            }; rd.readAsText(input.files[0]);
+            const rd = new FileReader();
+            rd.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.version === 1 && data.records !== undefined) {
+                        // 新格式：JSON 完整备份
+                        records = data.records || [];
+                        balances = data.balances || {};
+                        debts = data.debts || [];
+                        TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
+                        saveData(); updateUI(); showToast("✅ 已导入全部数据（记录+库存+赊账）");
+                    } else {
+                        showToast("❌ 文件格式不正确");
+                    }
+                } catch(err) {
+                    showToast("❌ 无法读取文件，请使用新版导出的 .json 文件");
+                }
+            };
+            rd.readAsText(input.files[0]);
         }
 
         function editBalance(k) { let n = prompt(`${k} 余额:`, balances[k].toFixed(2)); if (n!==null) { balances[k]=parseFloat(n)||0; saveData(); updateUI(); } }
@@ -576,62 +601,50 @@
 
         // ── PWA 安装逻辑 ──────────────────────────────────────────
         let deferredPrompt = null;
-        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
 
-        // 注册 Service Worker
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW:', e));
-        }
-
-        // Android Chrome：捕捉安装事件
+        // Android/Chrome: 捕捉安装事件
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
-            if (!isStandalone) {
-                setTimeout(() => document.getElementById('pwa-banner').classList.add('show'), 1000);
+            if (!isInStandaloneMode && !sessionStorage.getItem('pwa_dismissed')) {
+                setTimeout(() => document.getElementById('pwa-banner').classList.add('show'), 1500);
             }
-        });
-
-        window.addEventListener('appinstalled', () => {
-            showToast('✅ 已安装到主屏幕！');
-            document.getElementById('pwa-banner').classList.remove('show');
-            document.getElementById('nav-install-btn').style.display = 'none';
-            deferredPrompt = null;
         });
 
         function triggerInstall() {
             if (deferredPrompt) {
                 deferredPrompt.prompt();
-                deferredPrompt.userChoice.then(c => {
-                    if (c.outcome === 'accepted') showToast('正在安装...');
-                    deferredPrompt = null;
-                    dismissBanner();
-                });
-            } else if (isIOS) {
-                dismissBanner();
-                document.getElementById('ios-guide').style.display = 'flex';
+                deferredPrompt.userChoice.then(() => { deferredPrompt = null; dismissBanner(); });
             }
         }
 
         function dismissBanner() {
             document.getElementById('pwa-banner').classList.remove('show');
+            sessionStorage.setItem('pwa_dismissed', '1');
         }
 
-        function handleInstallBtn() {
-            if (isStandalone) { showToast('✅ 已安装到主屏幕'); return; }
-            if (isIOS) { document.getElementById('ios-guide').style.display = 'flex'; return; }
-            if (deferredPrompt) { triggerInstall(); return; }
-            showToast('请用 Chrome 浏览器打开后安装');
-        }
-
+        // iOS: 手动引导
+        function showIosGuide() { document.getElementById('ios-guide').style.display = 'flex'; }
         function closeIosGuide() { document.getElementById('ios-guide').style.display = 'none'; }
 
-        window.onload = () => {
+        // 导航栏安装按钮逻辑
+        function handleInstallBtn() {
+            if (isInStandaloneMode) { showToast("已安装到主屏幕 ✓"); return; }
+            if (isIOS) { showIosGuide(); return; }
+            if (deferredPrompt) { triggerInstall(); return; }
+            // 其他浏览器：显示通用提示
+            document.getElementById('pwa-banner').classList.add('show');
+        }
+
+        window.onload = () => { 
             initData(); toggleDebtMode(); updateUI();
-            if (isStandalone) document.getElementById('nav-install-btn').style.display = 'none';
-            if (isIOS && !isStandalone) {
-                setTimeout(() => document.getElementById('pwa-banner').classList.add('show'), 1500);
+            // 已安装状态：隐藏安装按钮
+            if (isInStandaloneMode) document.getElementById('nav-install-btn').style.display = 'none';
+            // iOS: 延迟显示横幅
+            if (isIOS && !isInStandaloneMode && !sessionStorage.getItem('pwa_dismissed')) {
+                setTimeout(() => document.getElementById('pwa-banner').classList.add('show'), 2000);
             }
         };
     </script>
