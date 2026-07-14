@@ -205,8 +205,7 @@
                         <label class="form-label">电讯商</label>
                         <select id="telco" required onchange="updateLivePreview()">
                             <option value="Maxis">Maxis</option>
-                            <option value="Digi">Digi</option>
-                            <option value="Celcom">Celcom</option>
+                            <option value="CelcomDigi">CelcomDigi</option>
                             <option value="UMobile">U Mobile</option>
                             <option value="XOX">XOX</option>
 							<option value="Tune Talk">Tune Talk</option>
@@ -239,8 +238,7 @@
                         <label class="form-label">充值电讯商</label>
                         <select id="topup-telco" required>
                             <option value="Maxis">Maxis</option>
-                            <option value="Digi">Digi</option>
-                            <option value="Celcom">Celcom</option>
+                            <option value="CelcomDigi">CelcomDigi</option>
                             <option value="UMobile">U Mobile</option>
                             <option value="XOX">XOX</option>
 							<option value="Tune Talk">Tune Talk</option>
@@ -344,7 +342,7 @@
     </div>
 
     <script>
-		const TELCOS = ["Maxis", "Digi", "Celcom", "UMobile", "XOX", "Tune Talk" ,"OTA"];
+		const TELCOS = ["Maxis", "CelcomDigi", "UMobile", "XOX", "Tune Talk" ,"OTA"];
 		let records = JSON.parse(localStorage.getItem('pb_records_v15') || '[]');
 		let balances = JSON.parse(localStorage.getItem('pb_balances_v15') || '{}');
 		let debts = JSON.parse(localStorage.getItem('pb_debts_v15') || '[]');
@@ -352,8 +350,22 @@
 		let activeRepayDebtId = null;
 
         function initData() {
+            migrateData();
             TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
             saveData();
+        }
+
+        // 数据迁移：合并旧的 Digi / Celcom 为 CelcomDigi（可重复执行，不会重复叠加）
+        function migrateData() {
+            ['Digi', 'Celcom'].forEach(old => {
+                if (balances[old] !== undefined) {
+                    balances['CelcomDigi'] = (balances['CelcomDigi'] || 0) + balances[old];
+                    delete balances[old];
+                }
+            });
+            records.forEach(r => {
+                if (r.telco === 'Digi' || r.telco === 'Celcom') r.telco = 'CelcomDigi';
+            });
         }
 
 		function saveData() {
@@ -363,9 +375,8 @@
 		}
 
         function getBusinessDateString(dateObj) {
-            let d = new Date(dateObj);
-            if (d.getHours() > 22 || (d.getHours() === 22 && d.getMinutes() >= 30)) d.setDate(d.getDate() + 1);
-            return d.toDateString();
+            // 营业日以午夜 12am 为界，自然日切换
+            return new Date(dateObj).toDateString();
         }
 
         function toggleDebtMode() {
@@ -582,6 +593,7 @@
                         records = data.records || [];
                         balances = data.balances || {};
                         debts = data.debts || [];
+                        migrateData();
                         TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
                         saveData(); updateUI(); showToast("✅ 已导入全部数据（记录+库存+赊账）");
                     } else {
