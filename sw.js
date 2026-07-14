@@ -1,8 +1,6 @@
-const CACHE = 'jizhang-v1';
-const FILES = ['./index.html'];
+const CACHE = 'jizhang-v2';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();
 });
 
@@ -13,8 +11,13 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 
+// 网络优先：有网时永远拿最新版本，离线时才用缓存
 self.addEventListener('fetch', e => {
   e.respondWith(
-    caches.match(e.request).then(r => r || fetch(e.request))
+    fetch(e.request).then(r => {
+      const copy = r.clone();
+      caches.open(CACHE).then(c => c.put(e.request, copy));
+      return r;
+    }).catch(() => caches.match(e.request))
   );
 });

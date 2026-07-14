@@ -650,7 +650,10 @@
             document.getElementById('pwa-banner').classList.add('show');
         }
 
-        window.onload = () => { 
+        // 注册 Service Worker（网络优先，保证打开就是最新版本）
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
+        window.onload = () => {
             initData(); toggleDebtMode(); updateUI();
             // 已安装状态：隐藏安装按钮
             if (isInStandaloneMode) document.getElementById('nav-install-btn').style.display = 'none';
