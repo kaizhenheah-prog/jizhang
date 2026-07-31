@@ -202,6 +202,10 @@
                         <input type="text" id="debt-name" placeholder="输入姓名">
                     </div>
                     <div class="form-group">
+                        <label class="form-label">记录时间</label>
+                        <input type="datetime-local" id="record-time" required>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">电讯商</label>
                         <select id="telco" required onchange="updateLivePreview()">
                             <option value="Maxis">Maxis</option>
@@ -362,6 +366,12 @@
 			localStorage.setItem('pb_debts_v15', JSON.stringify(debts));
 		}
 
+        function toDatetimeLocalValue(date) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        }
+        function resetRecordTime() { document.getElementById('record-time').value = toDatetimeLocalValue(new Date()); }
+
         function getBusinessDateString(dateObj) {
             let d = new Date(dateObj);
             if (d.getHours() > 22 || (d.getHours() === 22 && d.getMinutes() >= 30)) d.setDate(d.getDate() + 1);
@@ -390,7 +400,9 @@
             const telco = document.getElementById('telco').value;
             const amount = parseFloat(document.getElementById('amount').value);
             const phone = document.getElementById('phone').value;
-            
+            const recordTime = document.getElementById('record-time').value;
+            const timestamp = recordTime ? new Date(recordTime).getTime() : Date.now();
+
             if (amount > balances[telco]) {
                 document.getElementById('insufficient-msg').innerText = `${telco} 余额不足 (RM ${balances[telco].toFixed(2)})`;
                 document.getElementById('insufficient-modal').style.display = 'flex'; return;
@@ -400,12 +412,12 @@
             let debtName = '';
             if (custType === '赊账') {
                 debtName = document.getElementById('debt-name').value.trim();
-                debts.push({ id: recordId, name: debtName, phone: phone, amount: amount, timestamp: Date.now() });
+                debts.push({ id: recordId, name: debtName, phone: phone, amount: amount, timestamp: timestamp });
             }
-            
+
             balances[telco] -= amount;
-            records.unshift({ id: recordId, type: 'minus', telco, amount, phone, custType, debtName, payMethod, timestamp: Date.now() });
-            saveData(); updateUI(); showToast("成功"); switchTab('list'); e.target.reset(); toggleDebtMode();
+            records.unshift({ id: recordId, type: 'minus', telco, amount, phone, custType, debtName, payMethod, timestamp: timestamp });
+            saveData(); updateUI(); showToast("成功"); switchTab('list'); e.target.reset(); toggleDebtMode(); resetRecordTime();
         }
 
         function handleTopup(e) {
@@ -639,7 +651,7 @@
         }
 
         window.onload = () => { 
-            initData(); toggleDebtMode(); updateUI();
+            initData(); toggleDebtMode(); resetRecordTime(); updateUI();
             // 已安装状态：隐藏安装按钮
             if (isInStandaloneMode) document.getElementById('nav-install-btn').style.display = 'none';
             // iOS: 延迟显示横幅
