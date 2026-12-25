@@ -28,6 +28,8 @@
         .debt-name { font-weight: 900; font-size: 14px; color: #991b1b; }
         .debt-phone { font-size: 10px; color: #ef4444; background: #fee2e2; padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
         .debt-amt { font-size: 12px; color: #dc2626; margin-top: 4px; font-weight: bold; }
+        .debt-item { cursor: pointer; }
+        .debt-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; }
         .btn-repay { background: var(--error); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-weight: bold; font-size: 11px; cursor: pointer; box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3); }
         
         /* 今日汇总卡片 */
@@ -94,6 +96,29 @@
         .alert-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 2000; padding: 20px; }
         .alert-box { background: white; border-radius: 28px; padding: 30px; text-align: center; width: 100%; max-width: 320px; }
         .alert-btn { background: var(--dark); color: white; border: none; width: 100%; padding: 15px; border-radius: 15px; font-weight: bold; margin-top: 10px; }
+        /* 明细搜索 */
+        .filter-card { background: white; border-radius: 20px; padding: 14px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
+        .filter-card input, .filter-card select { padding: 10px; font-size: 14px; }
+        .filter-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+        .filter-row input { flex: 1; min-width: 0; }
+        .filter-chips { display: flex; gap: 8px; margin-top: 8px; }
+        .filter-chips button { flex: 1; border: 1px solid #e2e8f0; background: #f8fafc; color: #334155; border-radius: 10px; padding: 8px; font-weight: bold; font-size: 12px; cursor: pointer; }
+        .rec-info { display: none; font-size: 12px; color: #475569; margin-top: 10px; line-height: 1.6; }
+        .more-btn { display: none; width: 100%; padding: 14px; border: 1px dashed #cbd5e1; background: white; color: #475569; border-radius: 16px; font-weight: bold; cursor: pointer; margin-bottom: 20px; }
+
+        /* 客人页 */
+        .cust-box { max-width: 420px; max-height: 88vh; overflow-y: auto; text-align: left; padding: 22px; }
+        .cust-box h2 { margin: 0 0 4px; }
+        .cust-total { font-size: 26px; font-weight: 900; color: var(--debt); }
+        .cust-phones { font-size: 11px; color: #64748b; margin: 6px 0 12px; line-height: 1.6; }
+        .cust-sec { font-size: 12px; font-weight: 900; color: #94a3b8; margin: 16px 0 6px; }
+        .cust-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        .cust-row small { color: #94a3b8; }
+        .cust-row.cleared { opacity: 0.5; }
+        .cust-row .owe { color: var(--debt); font-weight: bold; }
+        .cust-box details summary { font-size: 12px; color: #64748b; cursor: pointer; padding: 8px 0; }
+        .cust-link { cursor: pointer; }
+        .phone-hint { font-size: 12px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 10px; margin-top: 6px; cursor: pointer; }
         .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--dark); color: white; padding: 12px 25px; border-radius: 50px; font-size: 13px; opacity: 0; transition: 0.3s; z-index: 2999; }
 
         /* PWA 安装横幅 */
@@ -199,7 +224,8 @@
                     </div>
                     <div class="form-group" id="debt-name-group" style="display: none;">
                         <label class="form-label">客人姓名</label>
-                        <input type="text" id="debt-name" placeholder="输入姓名">
+                        <input type="text" id="debt-name" placeholder="输入或选择客人" list="debtor-list" autocomplete="off" oninput="checkPhoneHint()">
+                        <datalist id="debtor-list"></datalist>
                     </div>
                     <div class="form-group">
                         <label class="form-label">记录时间</label>
@@ -217,7 +243,7 @@
                         </select>
                         <div id="live-bal-view" style="font-size: 11px; margin-top:5px; color:#64748b;"></div>
                     </div>
-                    <div class="form-group"><label class="form-label">手机号</label><input type="tel" id="phone" required placeholder="012xxxxxxx"></div>
+                    <div class="form-group"><label class="form-label">手机号</label><input type="tel" id="phone" required placeholder="012xxxxxxx" oninput="checkPhoneHint()"><div id="phone-hint" class="phone-hint hidden" onclick="applyPhoneHint()"></div></div>
                     <div class="form-group"><label class="form-label">金额 (RM)</label><input type="number" id="amount" min="0.01" step="0.01" required placeholder="0.00"></div>
                     <div class="form-group">
                         <label class="form-label">收款方式</label>
@@ -278,12 +304,37 @@
                         <div class="breakdown-price color-bank">RM <span id="month-bank">0.00</span></div>
                     </div>
                     <div class="breakdown-item debt-total-item">
-                        <div class="breakdown-label">本月赊出 (待收回)</div>
+                        <div class="breakdown-label">目前未收欠款 (全部)</div>
                         <div class="breakdown-price color-debt">RM <span id="month-debt-total">0.00</span></div>
                     </div>
                 </div>
             </div>
+            <!-- 搜索 + 日期筛选 -->
+            <div class="filter-card">
+                <input type="search" id="rec-search" placeholder="🔍 搜索 电话 / 名字 / 金额" oninput="onFilterChange()">
+                <div class="filter-row">
+                    <input type="date" id="rec-from" onchange="onFilterChange()" aria-label="开始日期">
+                    <span style="color:#94a3b8;">至</span>
+                    <input type="date" id="rec-to" onchange="onFilterChange()" aria-label="结束日期">
+                </div>
+                <div class="filter-row">
+                    <select id="rec-type" onchange="onFilterChange()">
+                        <option value="">全部类型</option>
+                        <option value="sale">卖出 (已收款)</option>
+                        <option value="credit">赊账</option>
+                        <option value="repay">收回欠款</option>
+                        <option value="plus">入库</option>
+                    </select>
+                </div>
+                <div class="filter-chips">
+                    <button type="button" onclick="quickRange('today')">今天</button>
+                    <button type="button" onclick="quickRange('month')">本月</button>
+                    <button type="button" onclick="clearFilters()">清除</button>
+                </div>
+                <div id="rec-info" class="rec-info"></div>
+            </div>
             <div id="records-container"></div>
+            <button id="rec-more" class="more-btn" onclick="showMoreRecords()"></button>
         </div>
     </main>
 
@@ -297,6 +348,24 @@
             <div style="margin:10px 0;"><label><input type="checkbox" id="refund-check" checked> 联动库存/欠款</label></div>
             <button class="alert-btn" style="background:var(--error)" onclick="confirmDelete()">确认删除</button>
             <button class="alert-btn" style="background:#e2e8f0; color:#64748b" onclick="closeModal('delete-modal')">取消</button>
+        </div>
+    </div>
+
+    <!-- 客人页：一个人的全部欠款、用过的号码、还款记录 -->
+    <div id="cust-modal" class="alert-overlay" onclick="if(event.target===this)closeModal('cust-modal')">
+        <div class="alert-box cust-box">
+            <h2 id="cust-title"></h2>
+            <div class="cust-total">共欠 RM <span id="cust-total">0.00</span></div>
+            <div id="cust-phones" class="cust-phones"></div>
+            <div style="display:flex; gap:8px;">
+                <button class="alert-btn" style="background:var(--error); margin-top:0;" onclick="openRepayFor(activeCustName)">收账</button>
+                <button class="alert-btn" style="background:#e2e8f0; color:#334155; margin-top:0;" onclick="renameCustomer()">改名 / 合并</button>
+            </div>
+            <div class="cust-sec">赊账记录</div>
+            <div id="cust-credits"></div>
+            <div class="cust-sec">还款记录</div>
+            <div id="cust-repays"></div>
+            <button class="alert-btn" style="background:#e2e8f0; color:#64748b" onclick="closeModal('cust-modal')">关闭</button>
         </div>
     </div>
 
@@ -351,7 +420,53 @@
 		let balances = JSON.parse(localStorage.getItem('pb_balances_v15') || '{}');
 		let debts = JSON.parse(localStorage.getItem('pb_debts_v15') || '[]');
 		let pendingDeleteId = null;
-		let activeRepayDebtId = null;
+		let activeRepayName = null;   // 正在收账的客人
+		let activeCustName = null;    // 正在查看的客人页
+
+        // 防止姓名/手机号里的特殊字符被当成网页代码执行
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        // 金额按“分”取整，避免 0.1+0.2 这类浮点误差越积越多
+        function money(n) { return Math.round(n * 100) / 100; }
+        // 连点也不会产生重复 id
+        let lastId = records.reduce((m, r) => Math.max(m, r.id || 0), 0);
+        function newId() { lastId = Math.max(Date.now(), lastId + 1); return lastId; }
+
+        // ── 按客人姓名归类欠款（同一个人可能充好几个号码，所以用名字认人，不用电话）──
+        function normName(s) { return String(s ?? '').trim().replace(/\s+/g, ' '); }
+        function showName(n) { return n || '(未填姓名)'; }
+        function fmtDay(ts) {
+            const d = new Date(ts), now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const day = `${d.getMonth()+1}/${d.getDate()}`;
+            return `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+        function debtsOf(name) {
+            const k = normName(name);
+            // 最旧的在前：收账时从最旧的那笔开始扣
+            return debts.filter(d => normName(d.name) === k).sort((a, b) => (a.timestamp - b.timestamp) || (a.id - b.id));
+        }
+        function owedBy(name) { return money(debtsOf(name).reduce((s, d) => s + d.amount, 0)); }
+        function debtGroups() {
+            const m = new Map();
+            debts.forEach(d => {
+                const k = normName(d.name);
+                if (!m.has(k)) m.set(k, { name: k, total: 0, count: 0, phones: new Set() });
+                const g = m.get(k);
+                g.total = money(g.total + d.amount); g.count++;
+                if (d.phone) g.phones.add(d.phone);
+            });
+            return [...m.values()].sort((a, b) => b.total - a.total);
+        }
+        // 所有赊过账的客人（包括已还清的），给姓名输入框做选项
+        function allCustomerNames() {
+            const s = new Set();
+            records.forEach(r => { if (r.debtName) s.add(normName(r.debtName)); });
+            debts.forEach(d => s.add(normName(d.name)));
+            s.delete('');
+            return [...s].sort((a, b) => owedBy(b) - owedBy(a) || a.localeCompare(b, 'zh'));
+        }
 
         function initData() {
             migrateData();
@@ -402,6 +517,32 @@
                 container.innerHTML = '<select id="pay-method" required><option value="Cash">现金 (Cash)</option><option value="TNG">TNG</option><option value="Bank">Bank</option></select>';
                 btn.style.background = 'var(--primary)'; btn.innerText = '确认扣款';
             }
+            checkPhoneHint();
+        }
+
+        // 输入的号码以前赊过账 → 提示是谁的（只是建议，号码也可能换人用）
+        function checkPhoneHint() {
+            const hint = document.getElementById('phone-hint');
+            const isDebt = document.getElementById('cust-type').value === '赊账';
+            const p = document.getElementById('phone').value.trim();
+            let found = '';
+            if (isDebt && p.length >= 6) {
+                const r = [...records].sort((a, b) => b.timestamp - a.timestamp)
+                    .find(r => r.type === 'minus' && r.payMethod === 'Credit' && r.phone === p && normName(r.debtName));
+                if (r) found = normName(r.debtName);
+                else { const d = debts.find(d => d.phone === p && normName(d.name)); if (d) found = normName(d.name); }
+            }
+            const typed = normName(document.getElementById('debt-name').value);
+            if (found && found !== typed) {
+                hint.dataset.n = found;
+                hint.innerText = `💡 这个号码上次是「${found}」${owedBy(found) > 0 ? `（欠 RM ${owedBy(found).toFixed(2)}）` : ''}，点这里带入`;
+                hint.classList.remove('hidden');
+            } else hint.classList.add('hidden');
+        }
+        function applyPhoneHint() {
+            const hint = document.getElementById('phone-hint');
+            document.getElementById('debt-name').value = hint.dataset.n || '';
+            hint.classList.add('hidden');
         }
 
         function handleBilling(e) {
@@ -409,24 +550,26 @@
             const custType = document.getElementById('cust-type').value;
             const payMethod = custType === '赊账' ? 'Credit' : document.getElementById('pay-method').value;
             const telco = document.getElementById('telco').value;
-            const amount = parseFloat(document.getElementById('amount').value);
-            const phone = document.getElementById('phone').value;
+            const amount = money(parseFloat(document.getElementById('amount').value));
+            const phone = document.getElementById('phone').value.trim();
             const recordTime = document.getElementById('record-time').value;
             const timestamp = recordTime ? new Date(recordTime).getTime() : Date.now();
+            if (!Number.isFinite(amount) || amount <= 0) { showToast("❌ 请输入正确金额"); return; }
 
-            if (amount > balances[telco]) {
+            if (amount > money(balances[telco])) {
                 document.getElementById('insufficient-msg').innerText = `${telco} 余额不足 (RM ${balances[telco].toFixed(2)})`;
                 document.getElementById('insufficient-modal').style.display = 'flex'; return;
             }
 
-            const recordId = Date.now();
+            const recordId = newId();
             let debtName = '';
             if (custType === '赊账') {
-                debtName = document.getElementById('debt-name').value.trim();
+                debtName = normName(document.getElementById('debt-name').value);
+                if (!debtName) { showToast("❌ 请填写客人姓名"); return; }
                 debts.push({ id: recordId, name: debtName, phone: phone, amount: amount, timestamp: timestamp });
             }
 
-            balances[telco] -= amount;
+            balances[telco] = money(balances[telco] - amount);
             records.unshift({ id: recordId, type: 'minus', telco, amount, phone, custType, debtName, payMethod, timestamp: timestamp });
             saveData(); updateUI(); showToast("成功"); switchTab('list'); e.target.reset(); toggleDebtMode(); resetRecordTime();
         }
@@ -434,9 +577,10 @@
         function handleTopup(e) {
             e.preventDefault();
             const telco = document.getElementById('topup-telco').value;
-            const amount = parseFloat(document.getElementById('topup-amount').value);
-            balances[telco] += amount;
-            records.unshift({ id: Date.now(), type: 'plus', telco, amount, phone: '库存入账', custType: 'System', payMethod: 'None', timestamp: Date.now() });
+            const amount = money(parseFloat(document.getElementById('topup-amount').value));
+            if (!Number.isFinite(amount) || amount <= 0) { showToast("❌ 请输入正确金额"); return; }
+            balances[telco] = money(balances[telco] + amount);
+            records.unshift({ id: newId(), type: 'plus', telco, amount, phone: '库存入账', custType: 'System', payMethod: 'None', timestamp: Date.now() });
             saveData(); updateUI(); showToast("已入库"); switchTab('list'); e.target.reset();
         }
 
@@ -494,33 +638,38 @@
             document.getElementById('month-cash').innerText = mTot.Cash.toFixed(2);
             document.getElementById('month-tng').innerText = mTot.TNG.toFixed(2);
             document.getElementById('month-bank').innerText = mTot.Bank.toFixed(2);
-            document.getElementById('month-debt-total').innerText = Math.max(0, mTot.Credit - mTot.Repaid).toFixed(2);
+            // 原本是“本月赊出 − 本月收回”，收回上个月的欠款会被算错；改成直接加总所有未收欠款
+            document.getElementById('month-debt-total').innerText = money(debts.reduce((s, d) => s + d.amount, 0)).toFixed(2);
 
             // 更新列表
             const renderD = (tList) => {
                 const list = document.getElementById(tList);
-                list.innerHTML = debts.length ? debts.map(d => `
-                    <div class="debt-item">
-                        <div><div class="debt-name">${d.name} <span class="debt-phone">${d.phone}</span></div><div class="debt-amt">RM ${d.amount.toFixed(2)}</div></div>
-                        <button class="btn-repay" onclick="openRepayModal(${d.id})">收账</button>
-                    </div>`).join('') : '<p style="text-align:center;color:#94a3b8;font-size:12px;">暂无欠款</p>';
+                // 一个人一行：点整行看客人页，点“收账”直接收
+                list.innerHTML = groups.length ? groups.map(g => {
+                    const ph = [...g.phones];
+                    const phTxt = ph.slice(0, 2).map(esc).join(' · ') + (ph.length > 2 ? ` +${ph.length - 2}个号码` : '');
+                    return `
+                    <div class="debt-item" data-n="${esc(g.name)}" onclick="openCustomer(this.dataset.n)">
+                        <div>
+                            <div class="debt-name">${esc(showName(g.name))} <span class="debt-phone">${g.count} 笔</span></div>
+                            <div class="debt-sub">${phTxt}</div>
+                            <div class="debt-amt">共欠 RM ${g.total.toFixed(2)} ›</div>
+                        </div>
+                        <button class="btn-repay" data-n="${esc(g.name)}" onclick="event.stopPropagation(); openRepayFor(this.dataset.n)">收账</button>
+                    </div>`;
+                }).join('') : '<p style="text-align:center;color:#94a3b8;font-size:12px;">暂无欠款</p>';
             };
+            const groups = debtGroups();
             renderD('debt-list'); renderD('side-debt-list');
 
-            document.getElementById('records-container').innerHTML = records.slice(0, 50).map(r => `
-                <div class="record-item">
-                    <div class="rec-left">
-                        <div style="font-weight:900;">${r.phone} <span class="badge badge-${r.type}">${r.type==='plus'?'入库':(r.type==='minus'?'扣除':'结账')}</span></div>
-                        <div style="font-size:11px; color:#94a3b8;">${r.telco} • ${new Date(r.timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
-                        <div class="cust-tag ${r.custType==='赊账'?'debt-tag':''}">${r.custType} ${r.debtName?`(${r.debtName})`:''}</div>
-                    </div>
-                    <div class="rec-right">
-                        <div style="font-weight:900; font-size:18px;">${r.type==='minus'?'-':'+'} RM ${r.amount.toFixed(2)}</div>
-                        <div class="pay-label pay-${r.payMethod.toLowerCase()}">${r.payMethod}</div>
-                        <button class="delete-btn" onclick="requestDelete(${r.id})">×</button>
-                    </div>
-                </div>`).join('');
-            
+            // 姓名输入框的选项：以前赊过账的客人
+            document.getElementById('debtor-list').innerHTML = allCustomerNames().map(n => {
+                const o = owedBy(n);
+                return `<option value="${esc(n)}">${o > 0 ? `欠 RM ${o.toFixed(2)}` : '已还清'}</option>`;
+            }).join('');
+
+            renderRecords();
+
             document.getElementById('side-balance-list').innerHTML = Object.keys(balances).map(k => `
                 <div style="display:flex; justify-content:space-between; padding:12px 0; border-bottom:1px solid #f1f5f9;">
                     <span>${k}</span><span style="font-weight:bold; color:var(--primary)" onclick="editBalance('${k}')">RM ${balances[k].toFixed(2)}</span>
@@ -532,41 +681,239 @@
             document.getElementById('debt-section').style.display = (isNewView && debts.length > 0) ? 'block' : 'none';
         }
 
-        function openRepayModal(id) {
-            activeRepayDebtId = id; const d = debts.find(x => x.id === id);
-            document.getElementById('repay-msg').innerText = `向 ${d.name} 收取欠款 (总计: RM ${d.amount.toFixed(2)})`;
-            document.getElementById('repay-amount').value = d.amount.toFixed(2);
+        // ── 明细：搜索 + 日期筛选 + 分页 ─────────────────────────
+        const PAGE = 50;
+        let recLimit = PAGE;
+        const digits = s => String(s ?? '').replace(/[\s\-+]/g, '');
+        function filtersActive() {
+            return !!(document.getElementById('rec-search').value.trim() ||
+                      document.getElementById('rec-from').value || document.getElementById('rec-to').value ||
+                      document.getElementById('rec-type').value);
+        }
+        function filteredRecords() {
+            const q = document.getElementById('rec-search').value.trim().toLowerCase();
+            const qd = digits(q);
+            const from = document.getElementById('rec-from').value;
+            const to = document.getElementById('rec-to').value;
+            const type = document.getElementById('rec-type').value;
+            const fromMs = from ? new Date(from + 'T00:00:00').getTime() : -Infinity;
+            const toMs = to ? new Date(to + 'T23:59:59.999').getTime() : Infinity;
+            return records.filter(r => {
+                if (r.timestamp < fromMs || r.timestamp > toMs) return false;
+                if (type === 'sale' && !(r.type === 'minus' && r.payMethod !== 'Credit')) return false;
+                if (type === 'credit' && !(r.type === 'minus' && r.payMethod === 'Credit')) return false;
+                if (type === 'repay' && r.type !== 'repay') return false;
+                if (type === 'plus' && r.type !== 'plus') return false;
+                if (!q) return true;
+                // 电话忽略空格和横线；名字、电讯商、客人种类、金额都能搜
+                if (qd && /^\d+$/.test(qd) && digits(r.phone).includes(qd)) return true;
+                return [r.phone, r.debtName, r.telco, r.custType, r.payMethod, Number(r.amount).toFixed(2)]
+                    .some(v => String(v ?? '').toLowerCase().includes(q));
+            }).sort((a, b) => b.timestamp - a.timestamp);
+        }
+        function onFilterChange() { recLimit = PAGE; renderRecords(); }
+        function clearFilters() {
+            ['rec-search', 'rec-from', 'rec-to', 'rec-type'].forEach(id => document.getElementById(id).value = '');
+            onFilterChange();
+        }
+        function quickRange(kind) {
+            const d = new Date(), key = x => toDatetimeLocalValue(x).slice(0, 10);
+            if (kind === 'today') { document.getElementById('rec-from').value = document.getElementById('rec-to').value = key(d); }
+            if (kind === 'month') {
+                document.getElementById('rec-from').value = key(new Date(d.getFullYear(), d.getMonth(), 1));
+                document.getElementById('rec-to').value = key(d);
+            }
+            onFilterChange();
+        }
+        function showMoreRecords() { recLimit += PAGE; renderRecords(); }
+
+        function renderRecords() {
+            const todayStr = getBusinessDateString(new Date());
+            const thisYear = new Date().getFullYear();
+            // 今天的只显示时间；其他日子显示日期（往年加年份）
+            const fmtWhen = ts => {
+                const d = new Date(ts);
+                const t = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                if (getBusinessDateString(d) === todayStr) return t;
+                return `${d.getFullYear() !== thisYear ? d.getFullYear() + '/' : ''}${d.getMonth()+1}/${d.getDate()} ${t}`;
+            };
+            const list = filteredRecords();
+            const shown = list.slice(0, recLimit);
+
+            // 有筛选时显示找到几笔 + 小计
+            const info = document.getElementById('rec-info');
+            if (filtersActive()) {
+                const sum = f => money(list.filter(f).reduce((s, r) => s + r.amount, 0)).toFixed(2);
+                info.innerHTML = `找到 <b>${list.length}</b> 笔 · 收款 RM ${sum(r => (r.type === 'minus' && r.payMethod !== 'Credit') || r.type === 'repay')}` +
+                    ` · 赊出 RM ${sum(r => r.type === 'minus' && r.payMethod === 'Credit')} · 入库 RM ${sum(r => r.type === 'plus')}`;
+                info.style.display = 'block';
+            } else info.style.display = 'none';
+
+            document.getElementById('records-container').innerHTML = shown.length ? shown.map(r => `
+                <div class="record-item">
+                    <div class="rec-left">
+                        <div style="font-weight:900;">${esc(r.phone)} <span class="badge badge-${esc(r.type)}">${r.type==='plus'?'入库':(r.type==='minus'?'扣除':'结账')}</span></div>
+                        <div style="font-size:11px; color:#94a3b8;">${esc(r.telco)} • ${fmtWhen(r.timestamp)}</div>
+                        <div class="cust-tag ${r.custType==='赊账'?'debt-tag':''} ${r.debtName?'cust-link':''}" ${r.debtName?`data-n="${esc(r.debtName)}" onclick="openCustomer(this.dataset.n)"`:''}>${esc(r.custType)} ${r.debtName?`(${esc(r.debtName)}) ›`:''}</div>
+                    </div>
+                    <div class="rec-right">
+                        <div style="font-weight:900; font-size:18px;">${r.type==='minus'?'-':'+'} RM ${r.amount.toFixed(2)}</div>
+                        <div class="pay-label pay-${esc(r.payMethod.toLowerCase())}">${esc(r.payMethod)}</div>
+                        <button class="delete-btn" onclick="requestDelete(${r.id})">×</button>
+                    </div>
+                </div>`).join('') : `<p style="text-align:center; color:#94a3b8; font-size:13px; padding:20px 0;">${filtersActive() ? '没有符合条件的记录' : '还没有记录'}</p>`;
+
+            const more = document.getElementById('rec-more');
+            more.style.display = list.length > shown.length ? 'block' : 'none';
+            more.innerText = `显示更多（还有 ${list.length - shown.length} 笔）`;
+        }
+
+        // ── 客人页 ──────────────────────────────────────────
+        function openCustomer(name) {
+            const k = normName(name);
+            activeCustName = k;
+            const myDebts = debtsOf(k);
+            const credits = records.filter(r => r.type === 'minus' && r.payMethod === 'Credit' && normName(r.debtName) === k)
+                                   .sort((a, b) => b.timestamp - a.timestamp);
+            const repays = records.filter(r => r.type === 'repay' && normName(r.debtName) === k)
+                                  .sort((a, b) => b.timestamp - a.timestamp);
+
+            const phones = new Set();
+            credits.forEach(r => r.phone && phones.add(r.phone));
+            myDebts.forEach(d => d.phone && phones.add(d.phone));
+
+            document.getElementById('cust-title').innerText = showName(k);
+            document.getElementById('cust-total').innerText = owedBy(k).toFixed(2);
+            document.getElementById('cust-phones').innerText = phones.size ? `号码: ${[...phones].join(' · ')}` : '';
+
+            // 每笔赊账：原本多少、还剩多少
+            const rowOf = (when, telco, phone, orig, left) => `
+                <div class="cust-row ${left > 0 ? '' : 'cleared'}">
+                    <div><b>${fmtDay(when)}</b> ${esc(telco)}<br><small>${esc(phone)}</small></div>
+                    <div style="text-align:right;">${orig === null ? '' : `RM ${orig.toFixed(2)}`}<br>${left > 0 ? `<span class="owe">还剩 RM ${left.toFixed(2)}</span>` : '<small>已还清</small>'}</div>
+                </div>`;
+            const open = [], cleared = [];
+            credits.forEach(r => {
+                const d = myDebts.find(x => x.id === r.id);
+                (d ? open : cleared).push(rowOf(r.timestamp, r.telco, r.phone, r.amount, d ? d.amount : 0));
+            });
+            // 找不到原始记录的欠款（例如删记录时没勾“联动”）也要显示出来
+            myDebts.filter(d => !credits.some(r => r.id === d.id))
+                   .forEach(d => open.push(rowOf(d.timestamp, '—', d.phone, null, d.amount)));
+            document.getElementById('cust-credits').innerHTML =
+                (open.join('') || '<p style="color:#94a3b8; font-size:12px;">没有未还的欠款 ✓</p>') +
+                (cleared.length ? `<details><summary>已还清 ${cleared.length} 笔</summary>${cleared.join('')}</details>` : '');
+
+            document.getElementById('cust-repays').innerHTML = repays.length ? repays.map(r => `
+                <div class="cust-row">
+                    <div><b>${fmtDay(r.timestamp)}</b><br><small>${esc(r.payMethod)}</small></div>
+                    <div style="text-align:right; color:var(--primary); font-weight:bold;">+ RM ${r.amount.toFixed(2)}</div>
+                </div>`).join('') : '<p style="color:#94a3b8; font-size:12px;">还没有还款记录</p>';
+
+            document.getElementById('cust-modal').style.display = 'flex';
+        }
+        function refreshCustomerIfOpen() {
+            if (document.getElementById('cust-modal').style.display === 'flex' && activeCustName !== null) openCustomer(activeCustName);
+        }
+
+        // 改名；输入已有客人的名字 = 把两个人合并（例如“阿明”和“明”其实是同一个人）
+        function renameCustomer() {
+            const from = activeCustName;
+            const others = allCustomerNames().filter(n => n !== from).slice(0, 10);
+            const input = prompt(`把「${showName(from)}」改成什么名字？\n输入已有客人的名字 = 合并到那个客人${others.length ? `\n\n已有客人：${others.join('、')}` : ''}`, from);
+            if (input === null) return;
+            const to = normName(input);
+            if (!to) { showToast("❌ 名字不能空白"); return; }
+            if (to === from) return;
+            const exists = allCustomerNames().includes(to);
+            if (exists && !confirm(`「${to}」已经存在。\n确定把「${showName(from)}」的欠款和记录全部合并到「${to}」吗？`)) return;
+            debts.forEach(d => { if (normName(d.name) === from) d.name = to; });
+            records.forEach(r => {
+                if (r.debtName !== undefined && r.debtName !== '' && normName(r.debtName) === from) r.debtName = to;
+                if (r.alloc) r.alloc.forEach(a => { if (normName(a.name) === from) a.name = to; });
+            });
+            saveData(); updateUI(); openCustomer(to);
+            showToast(exists ? `✅ 已合并到「${to}」` : `✅ 已改名为「${to}」`);
+        }
+
+        // ── 收账：输入总数，从最旧的那笔开始扣 ─────────────────
+        function openRepayFor(name) {
+            const k = normName(name);
+            const owed = owedBy(k);
+            if (owed <= 0) { showToast("这个客人没有欠款"); return; }
+            activeRepayName = k;
+            const n = debtsOf(k).length;
+            document.getElementById('repay-msg').innerText =
+                `向 ${showName(k)} 收取欠款\n共欠 RM ${owed.toFixed(2)}（${n} 笔）${n > 1 ? '\n部分还款会从最旧的那笔开始扣' : ''}`;
+            document.getElementById('repay-amount').value = owed.toFixed(2);
             document.getElementById('repay-modal').style.display = 'flex';
         }
 
         function confirmRepay() {
-            const amt = parseFloat(document.getElementById('repay-amount').value);
+            const amt = money(parseFloat(document.getElementById('repay-amount').value));
             const mtd = document.getElementById('repay-method').value;
-            const idx = debts.findIndex(d => d.id === activeRepayDebtId);
-            if (idx === -1 || amt <= 0) return;
-            const d = debts[idx];
-            d.amount -= amt;
-            records.unshift({ id: Date.now(), type: 'repay', debtId: d.id, debtName: d.name, phone: d.phone, amount: amt, telco: '还款', custType: '收账', payMethod: mtd, timestamp: Date.now() });
-            if (d.amount <= 0.01) debts.splice(idx, 1);
-            saveData(); updateUI(); closeModal('repay-modal'); showToast("已收回");
+            const list = debtsOf(activeRepayName);
+            if (!list.length) { closeModal('repay-modal'); return; }
+            const owed = owedBy(activeRepayName);
+            // 空白金额会把欠款变成 NaN；收超过欠款会多记收入
+            if (!Number.isFinite(amt) || amt <= 0) { showToast("❌ 请输入正确金额"); return; }
+            if (amt > owed) { showToast(`❌ 最多只能收 RM ${owed.toFixed(2)}`); return; }
+
+            let left = amt;
+            const alloc = [];
+            for (const d of list) {
+                if (left <= 0) break;
+                const take = money(Math.min(left, d.amount));
+                d.amount = money(d.amount - take);
+                left = money(left - take);
+                alloc.push({ debtId: d.id, amount: take, name: d.name, phone: d.phone, timestamp: d.timestamp });
+            }
+            debts = debts.filter(d => d.amount > 0);
+            const phones = [...new Set(alloc.map(a => a.phone).filter(Boolean))];
+            records.unshift({ id: newId(), type: 'repay', debtId: alloc[0].debtId, alloc, debtName: activeRepayName,
+                              phone: phones.join(' / ') || activeRepayName, amount: amt, telco: '还款', custType: '收账',
+                              payMethod: mtd, timestamp: Date.now() });
+            saveData(); updateUI(); closeModal('repay-modal'); refreshCustomerIfOpen();
+            const remain = owedBy(activeRepayName);
+            showToast(remain > 0 ? `已收回 RM ${amt.toFixed(2)}，还欠 RM ${remain.toFixed(2)}` : `已收回 RM ${amt.toFixed(2)}，全部还清 ✓`);
         }
 
-        function requestDelete(id) { pendingDeleteId = id; document.getElementById('delete-modal').style.display = 'flex'; }
+        function requestDelete(id) {
+            pendingDeleteId = id;
+            const r = records.find(x => x.id === id);
+            // 让用户看清楚要删哪一笔
+            let msg = r
+                ? `${r.phone} · ${r.telco} · RM ${r.amount.toFixed(2)}${r.debtName ? ` (${r.debtName})` : ''}\n${new Date(r.timestamp).toLocaleString()}`
+                : '';
+            // 已经收回一部分的赊账：删掉后那些还款记录还在，提醒一下
+            if (r && r.type === 'minus' && r.payMethod === 'Credit') {
+                const d = debts.find(x => x.id === r.id);
+                const paid = money(r.amount - (d ? d.amount : 0));
+                if (paid > 0) msg += `\n\n⚠️ 这笔已经收回 RM ${paid.toFixed(2)}，删除后那些还款记录不会自动删掉`;
+            }
+            document.getElementById('delete-msg').innerText = msg;
+            document.getElementById('delete-modal').style.display = 'flex';
+        }
         function confirmDelete() {
             const i = records.findIndex(r => r.id === pendingDeleteId);
             if (i !== -1) {
                 const r = records[i];
                 if (document.getElementById('refund-check').checked) {
                     if (r.type === 'minus') {
-                        balances[r.telco] += r.amount;
+                        balances[r.telco] = money(balances[r.telco] + r.amount);
                         if (r.payMethod === 'Credit') { let di = debts.findIndex(d => d.id === r.id); if(di>-1) debts.splice(di, 1); }
-                    } else if (r.type === 'plus') { balances[r.telco] = Math.max(0, balances[r.telco] - r.amount); }
+                    } else if (r.type === 'plus') { balances[r.telco] = Math.max(0, money(balances[r.telco] - r.amount)); }
                     else if (r.type === 'repay') {
-                        let d = debts.find(x => x.id === r.debtId);
-                        if (d) d.amount += r.amount; else debts.push({id: r.debtId, name: r.debtName, phone: r.phone, amount: r.amount, timestamp: Date.now()});
+                        // 新版一次收账可能扣了好几笔（alloc）；旧版只对应一笔（debtId）
+                        const parts = r.alloc || [{ debtId: r.debtId, amount: r.amount, name: r.debtName, phone: r.phone, timestamp: Date.now() }];
+                        parts.forEach(p => {
+                            const d = debts.find(x => x.id === p.debtId);
+                            if (d) d.amount = money(d.amount + p.amount);
+                            else debts.push({ id: p.debtId, name: p.name || r.debtName, phone: p.phone, amount: p.amount, timestamp: p.timestamp || Date.now() });
+                        });
                     }
                 }
-                records.splice(i, 1); saveData(); updateUI();
+                records.splice(i, 1); saveData(); updateUI(); refreshCustomerIfOpen();
             }
             closeModal('delete-modal');
         }
@@ -601,6 +948,8 @@
                 try {
                     const data = JSON.parse(e.target.result);
                     if (data.version === 1 && data.records !== undefined) {
+                        // 导入会覆盖这台手机上的全部数据，先确认
+                        if (!confirm(`导入会【覆盖】这台手机上现有的全部数据（${records.length} 条记录）。\n备份文件里有 ${(data.records || []).length} 条记录。\n确定导入吗？`)) return;
                         // 新格式：JSON 完整备份
                         records = data.records || [];
                         balances = data.balances || {};
@@ -615,10 +964,19 @@
                     showToast("❌ 无法读取文件，请使用新版导出的 .json 文件");
                 }
             };
+            if (!input.files[0]) return;
             rd.readAsText(input.files[0]);
+            input.value = ''; // 同一个文件可以再次选择
         }
 
-        function editBalance(k) { let n = prompt(`${k} 余额:`, balances[k].toFixed(2)); if (n!==null) { balances[k]=parseFloat(n)||0; saveData(); updateUI(); } }
+        function editBalance(k) {
+            let n = prompt(`${k} 余额:`, balances[k].toFixed(2));
+            if (n === null) return;
+            const v = parseFloat(n);
+            // 原本打错字会直接把余额清成 0
+            if (!Number.isFinite(v)) { showToast("❌ 请输入数字"); return; }
+            balances[k] = money(v); saveData(); updateUI();
+        }
         function updateLivePreview() { document.getElementById('live-bal-view').innerText = `库存: RM ${balances[document.getElementById('telco').value].toFixed(2)}`; }
         function closeModal(id) { document.getElementById(id).style.display = 'none'; }
         function showToast(m) { const t = document.getElementById('toast'); t.innerText = m; t.style.opacity = 1; setTimeout(()=>t.style.opacity=0, 2000); }
