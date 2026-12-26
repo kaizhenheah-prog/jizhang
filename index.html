@@ -118,6 +118,18 @@
         .cust-row .owe { color: var(--debt); font-weight: bold; }
         .cust-box details summary { font-size: 12px; color: #64748b; cursor: pointer; padding: 8px 0; }
         .cust-link { cursor: pointer; }
+        /* 备份 */
+        .bk-banner { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; font-size: 13px; font-weight: bold; cursor: pointer; }
+        .bk-banner.warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .bk-banner.ro { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; cursor: default; }
+        .bk-file-info { font-size: 12px; color: #64748b; margin: 4px 0 10px; }
+        .bk-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        .bk-row small { color: #94a3b8; display: block; }
+        .bk-tag { font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 6px; background: #e0f2fe; color: #0369a1; margin-left: 4px; }
+        .bk-tag.daily { background: #dcfce7; color: #166534; }
+        .bk-tag.bad { background: #fee2e2; color: #991b1b; }
+        .bk-row button { border: none; border-radius: 10px; padding: 7px 12px; font-weight: bold; font-size: 12px; background: var(--dark); color: white; flex-shrink: 0; }
+        .bk-help { font-size: 11px; color: #94a3b8; line-height: 1.6; margin-top: 8px; }
         .phone-hint { font-size: 12px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 10px; margin-top: 6px; cursor: pointer; }
         .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--dark); color: white; padding: 12px 25px; border-radius: 50px; font-size: 13px; opacity: 0; transition: 0.3s; z-index: 2999; }
 
@@ -152,9 +164,8 @@
         </div>
         <div class="nav-ops">
             <button id="nav-install-btn" onclick="handleInstallBtn()" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.6); color:white; border-radius:8px; padding:5px 10px; font-size:11px;">📲 安装</button>
-            <button onclick="document.getElementById('import-file').click()" style="background:rgba(255,255,255,0.2); border:1px solid white; color:white; border-radius:8px; padding:5px 10px; font-size:11px;">导入</button>
-            <button onclick="exportToCSV()" style="background:white; color:var(--primary); border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:bold;">导出</button>
-            <input type="file" id="import-file" class="hidden" accept=".json" onchange="importCSV(this)">
+            <button onclick="openBackup()" style="background:white; color:var(--primary); border:none; border-radius:8px; padding:5px 10px; font-size:11px; font-weight:bold;">💾 备份</button>
+            <input type="file" id="import-file" class="hidden" accept=".json,application/json" onchange="importCSV(this)">
         </div>
     </nav>
 	
@@ -174,6 +185,8 @@
     </div>
 
     <main>
+        <div id="ro-banner" class="bk-banner ro hidden">⚠️ 现在只能看：这份数据是新版本存的，但现在打开的是旧版本。为了不让旧版盖掉新数据，暂时不能新增或修改。连上网络，完全关掉再打开就会恢复。</div>
+        <div id="bk-remind" class="bk-banner warn hidden" onclick="backupToFile()"></div>
         <!-- 首页汇总 (常驻顶部) -->
         <div class="summary-card">
             <div class="summary-label">今日总收</div>
@@ -369,6 +382,27 @@
         </div>
     </div>
 
+    <!-- 数据与备份 -->
+    <div id="backup-modal" class="alert-overlay" onclick="if(event.target===this)closeModal('backup-modal')">
+        <div class="alert-box cust-box">
+            <h2>数据与备份</h2>
+            <div class="cust-sec" style="margin-top:8px;">① 备份到文件（最保险）</div>
+            <div id="bk-file-info" class="bk-file-info"></div>
+            <div style="display:flex; gap:8px;">
+                <button class="alert-btn" style="background:var(--primary); margin-top:0;" onclick="backupToFile()">备份到文件</button>
+                <button class="alert-btn" style="background:#e2e8f0; color:#334155; margin-top:0;" onclick="document.getElementById('import-file').click()">导入备份</button>
+            </div>
+            <div class="bk-help">iPhone：按「备份到文件」→ 存储到“文件” → iCloud 云盘。换手机后在这里按「导入备份」选那个文件。</div>
+
+            <div class="cust-sec">② 手机上的自动备份</div>
+            <div id="bk-list"></div>
+            <div class="bk-help">每天第一次打开、更新前、导入前、还原前、清除前都会自动存一份。每日自动留 14 份，其他留 10 份。删掉主屏幕图标或换手机，这些会一起消失。</div>
+
+            <button class="alert-btn" style="background:#fee2e2; color:#b91c1c; margin-top:18px;" onclick="clearAllData()">清除全部数据</button>
+            <button class="alert-btn" style="background:#e2e8f0; color:#64748b" onclick="closeModal('backup-modal')">关闭</button>
+        </div>
+    </div>
+
     <div id="repay-modal" class="alert-overlay">
         <div class="alert-box">
             <h2>收回欠款</h2>
@@ -416,9 +450,67 @@
 
     <script>
 		const TELCOS = ["Maxis", "CelcomDigi", "UMobile", "XOX", "Tune Talk" ,"OTA"];
-		let records = JSON.parse(localStorage.getItem('pb_records_v15') || '[]');
-		let balances = JSON.parse(localStorage.getItem('pb_balances_v15') || '{}');
-		let debts = JSON.parse(localStorage.getItem('pb_debts_v15') || '[]');
+		// ── 数据格式版本 ──
+		// 改数据格式时：SCHEMA +1，并在 migrateData() 里加上转换步骤。
+		// 打开时如果手机里的数据比这个旧，会先自动存一份「更新前」再转换；
+		// 如果比这个新（离线时打开到旧版），进入「只能看」模式，避免旧版盖掉新数据。
+		const SCHEMA = 2;
+		const K_REC = 'pb_records_v15', K_BAL = 'pb_balances_v15', K_DEBT = 'pb_debts_v15', K_META = 'pb_meta';
+		const PARK = 'pb_snap_pending_';   // 打开时来不及写进 IndexedDB 的备份，先暂放这里
+		let readOnly = false;
+		let loadNotice = null;             // 'upgrade' | 'corrupt' | 'dropped'
+
+		function readJSON(key, fallback, bad) {
+			const raw = localStorage.getItem(key);
+			if (raw === null) return fallback;
+			try {
+				const v = JSON.parse(raw);
+				if (Array.isArray(fallback) ? Array.isArray(v) : (v && typeof v === 'object' && !Array.isArray(v))) return v;
+			} catch (e) {}
+			bad[key] = raw;
+			return fallback;
+		}
+		function parkSnapshot(reason, raw) {
+			try { localStorage.setItem(`${PARK}${reason}_${Date.now()}`, raw); return true; }
+			catch (e) { return false; }   // 空间不够：至少不要因此打不开
+		}
+		function rawLocal() {
+			return JSON.stringify({ schema: storedSchema, raw: { [K_REC]: localStorage.getItem(K_REC), [K_BAL]: localStorage.getItem(K_BAL), [K_DEBT]: localStorage.getItem(K_DEBT) } });
+		}
+
+		// 读得到的数据照原样存（可以直接还原）；读不到的才用 rawLocal() 存原始文字
+		function parsedSnapshot() { return JSON.stringify({ schema: storedSchema, records, balances, debts }); }
+
+		const badKeys = {};
+		let meta = readJSON(K_META, {}, badKeys);
+		let records = readJSON(K_REC, [], badKeys);
+		let balances = readJSON(K_BAL, {}, badKeys);
+		let debts = readJSON(K_DEBT, [], badKeys);
+		const hasOldData = localStorage.getItem(K_REC) !== null || localStorage.getItem(K_DEBT) !== null;
+		// 没有 pb_meta 但已经有数据 = 旧版存的（版本 1）
+		const storedSchema = Number(meta.schema) || (hasOldData ? 1 : SCHEMA);
+
+		if (Object.keys(badKeys).length) {
+			// 读不到的原始内容原样存一份，再用能读的部分继续；存不下就只能看，不去覆盖它
+			if (parkSnapshot('corrupt', rawLocal())) loadNotice = 'corrupt';
+			else readOnly = 'nospace';
+		}
+		if (storedSchema > SCHEMA) {
+			readOnly = 'newer';
+		} else if (!readOnly) {
+			// 去掉明显坏掉的条目（不是对象 / 金额不是数字），去掉前先存一份「修复前」
+			const okRec = r => r && typeof r === 'object' && Number.isFinite(Number(r.amount));
+			const okDebt = d => d && typeof d === 'object' && Number.isFinite(Number(d.amount));
+			if (!records.every(okRec) || !debts.every(okDebt)) {
+				if (!loadNotice) parkSnapshot('dropped', parsedSnapshot());
+				records = records.filter(okRec); debts = debts.filter(okDebt);
+				loadNotice = loadNotice || 'dropped';
+			}
+			if (storedSchema < SCHEMA && (records.length || debts.length)) {
+				parkSnapshot('upgrade', parsedSnapshot());
+				loadNotice = loadNotice || 'upgrade';
+			}
+		}
 		let pendingDeleteId = null;
 		let activeRepayName = null;   // 正在收账的客人
 		let activeCustName = null;    // 正在查看的客人页
@@ -469,6 +561,7 @@
         }
 
         function initData() {
+            if (readOnly) return;   // 只能看：不转换、不写回
             migrateData();
             TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
             saveData();
@@ -488,10 +581,26 @@
         }
 
 		function saveData() {
-			localStorage.setItem('pb_records_v15', JSON.stringify(records));
-			localStorage.setItem('pb_balances_v15', JSON.stringify(balances));
-			localStorage.setItem('pb_debts_v15', JSON.stringify(debts));
+			if (readOnly) {
+				// 旧版本不能写：提示后重新载入，把画面上刚改的内容丢掉
+				alert(readOnly === 'nospace'
+					? '现在只能看：数据读取失败，而且手机空间不够先备份原始数据。\n请先清理手机空间，再完全关掉重新打开。'
+					: '现在只能看：这份数据是新版本存的。\n请连上网络，完全关掉再打开，更新后就能改了。');
+				location.reload();
+				throw new Error('read-only');
+			}
+			try {
+				localStorage.setItem(K_REC, JSON.stringify(records));
+				localStorage.setItem(K_BAL, JSON.stringify(balances));
+				localStorage.setItem(K_DEBT, JSON.stringify(debts));
+				meta.schema = SCHEMA;
+				localStorage.setItem(K_META, JSON.stringify(meta));
+			} catch (e) {
+				alert('❌ 保存失败：手机储存空间可能满了。请先「备份到文件」，再清理空间。');
+				throw e;
+			}
 		}
+		function saveMeta() { try { localStorage.setItem(K_META, JSON.stringify(meta)); } catch (e) {} }
 
         function toDatetimeLocalValue(date) {
             const pad = n => String(n).padStart(2, '0');
@@ -925,48 +1034,226 @@
             document.getElementById(o).style.display = document.getElementById(p).classList.contains('open') ? 'block' : 'none';
         }
 
-        function exportToCSV() {
-            const backup = {
-                version: 1,
-                exportedAt: new Date().toISOString(),
-                records: records,
-                balances: balances,
-                debts: debts
-            };
-            const json = JSON.stringify(backup, null, 2);
-            const b = new Blob([json], {type: 'application/json'});
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(b);
-            a.download = `记账备份_${new Date().toLocaleDateString('zh-CN').replace(/\//g,'-')}.json`;
-            a.click();
-            showToast("✅ 已导出全部数据");
+        // ════════════ 备份 ════════════
+        // ② 手机上的自动备份：存在 IndexedDB，更新 app 不会消失；删掉主屏幕图标 / 换手机会一起消失。
+        const SNAP_DB = 'jizhang_snapshots', SNAP_STORE = 'snaps';
+        const KEEP_DAILY = 14, KEEP_OTHER = 10, REMIND_DAYS = 14;
+        const REASON_LABEL = { daily: '每日自动', upgrade: '更新前', import: '导入前', restore: '还原前', reset: '清除前', corrupt: '读取失败时', dropped: '修复前' };
+
+        function snapOpen() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('这个浏览器不支持自动备份'));
+                const req = indexedDB.open(SNAP_DB, 1);
+                req.onupgradeneeded = () => req.result.createObjectStore(SNAP_STORE, { keyPath: 'id' });
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        async function snapTx(mode, fn) {
+            const db = await snapOpen();
+            try {
+                return await new Promise((resolve, reject) => {
+                    const t = db.transaction(SNAP_STORE, mode);
+                    const out = fn(t.objectStore(SNAP_STORE));
+                    t.oncomplete = () => resolve(out && 'result' in out ? out.result : undefined);
+                    t.onerror = () => reject(t.error);
+                    t.onabort = () => reject(t.error || new Error('aborted'));
+                });
+            } finally { db.close(); }
+        }
+        function localDay(d = new Date()) {
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+        function snapCount(raw) {
+            try { const s = JSON.parse(raw); return Array.isArray(s.records) ? s.records.length : null; } catch (e) { return null; }
+        }
+        function currentSnapshot() { return JSON.stringify({ schema: SCHEMA, records, balances, debts }); }
+        function hasAnyData() { return records.length > 0 || debts.length > 0; }
+
+        async function addSnapshot(raw, reason, at = Date.now()) {
+            const id = `${at}_${Math.random().toString(36).slice(2, 7)}`;
+            await snapTx('readwrite', s => s.put({ id, at, day: localDay(new Date(at)), reason, count: snapCount(raw), raw }));
+            await pruneSnapshots();
+            return id;
+        }
+        async function listSnapshots() {
+            const all = await snapTx('readonly', s => s.getAll());
+            return (all || []).map(({ raw, ...m }) => m).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
+        }
+        function getSnapshot(id) { return snapTx('readonly', s => s.get(id)); }
+        async function pruneSnapshots() {
+            const list = await listSnapshots();
+            const drop = [...list.filter(x => x.reason === 'daily').slice(KEEP_DAILY), ...list.filter(x => x.reason !== 'daily').slice(KEEP_OTHER)];
+            if (drop.length) await snapTx('readwrite', s => drop.forEach(x => s.delete(x.id)));
         }
 
+        // 打开时：把暂放在 localStorage 的备份搬进 IndexedDB，再存今天的「每日自动」
+        async function runStartupBackup() {
+            const parked = [];
+            for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PARK)) parked.push(k); }
+            for (const k of parked) {
+                const raw = localStorage.getItem(k);
+                const [reason, ts] = k.slice(PARK.length).split('_');
+                if (raw) await addSnapshot(raw, REASON_LABEL[reason] ? reason : 'corrupt', Number(ts) || Date.now());
+                localStorage.removeItem(k);   // 确定存进 IndexedDB 之后才删
+            }
+            await dailySnapshot();
+        }
+        let dailyRun = null;
+        function dailySnapshot() {
+            // 一次只跑一个，避免「打开」和「切回来」同时各存一份
+            dailyRun = (dailyRun || Promise.resolve()).catch(() => {}).then(async () => {
+                if (readOnly || !hasAnyData()) return;
+                const list = await listSnapshots();
+                if (list.some(x => x.reason === 'daily' && x.day === localDay())) return;
+                await addSnapshot(currentSnapshot(), 'daily');
+            });
+            return dailyRun;
+        }
+        // 危险操作前先存一份；存不了就问要不要继续
+        async function snapshotBefore(reason) {
+            if (!hasAnyData()) return true;
+            try { await addSnapshot(currentSnapshot(), reason); return true; }
+            catch (e) { return confirm(`⚠️ 自动备份失败（${e.message || e}）。\n仍要继续吗？建议先按「备份到文件」。`); }
+        }
+
+        // 把一份备份（导入 / 还原）的内容放进来
+        function applyData(data) {
+            const s = Number(data.schema) || 1;
+            if (s > SCHEMA) throw new Error('这份备份是新版本存的，请先更新 app 再还原');
+            records = (Array.isArray(data.records) ? data.records : []).filter(r => r && typeof r === 'object' && Number.isFinite(Number(r.amount)));
+            debts = (Array.isArray(data.debts) ? data.debts : []).filter(d => d && typeof d === 'object' && Number.isFinite(Number(d.amount)));
+            balances = (data.balances && typeof data.balances === 'object' && !Array.isArray(data.balances)) ? data.balances : {};
+            migrateData();
+            TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
+            lastId = records.reduce((m, r) => Math.max(m, r.id || 0), 0);
+            saveData();
+        }
+
+        // ── ① 备份到文件 ──
+        function backupFileName() { return `记账备份_${localDay()}.json`; }
+        function backupJSON() {
+            return JSON.stringify({ version: 1, schema: SCHEMA, exportedAt: new Date().toISOString(), records, balances, debts }, null, 2);
+        }
+        function markFileBackup() { meta.lastFileBackup = Date.now(); saveMeta(); renderBackupReminder(); renderBackupInfo(); }
+        const isMobile = /iphone|ipad|ipod|android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        function backupToFile() {
+            const json = backupJSON();
+            const file = new File([json], backupFileName(), { type: 'application/json' });
+            // 手机：跳出分享选单（iPhone 选「存储到“文件”」→ iCloud 云盘）
+            if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: '记账备份' })
+                    .then(() => { markFileBackup(); showToast('✅ 已备份到文件'); })
+                    .catch(e => { if (e && e.name !== 'AbortError') downloadFile(json); });
+                return;
+            }
+            downloadFile(json);
+        }
+        function downloadFile(json) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            a.download = backupFileName();
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            markFileBackup();
+            showToast('✅ 已下载备份文件');
+        }
+        function exportToCSV() { backupToFile(); }   // 旧名字，保留兼容
+
         function importCSV(input) {
-            const rd = new FileReader();
-            rd.onload = (e) => {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.version === 1 && data.records !== undefined) {
-                        // 导入会覆盖这台手机上的全部数据，先确认
-                        if (!confirm(`导入会【覆盖】这台手机上现有的全部数据（${records.length} 条记录）。\n备份文件里有 ${(data.records || []).length} 条记录。\n确定导入吗？`)) return;
-                        // 新格式：JSON 完整备份
-                        records = data.records || [];
-                        balances = data.balances || {};
-                        debts = data.debts || [];
-                        migrateData();
-                        TELCOS.forEach(t => { if (balances[t] === undefined) balances[t] = 0; });
-                        saveData(); updateUI(); showToast("✅ 已导入全部数据（记录+库存+赊账）");
-                    } else {
-                        showToast("❌ 文件格式不正确");
-                    }
-                } catch(err) {
-                    showToast("❌ 无法读取文件，请使用新版导出的 .json 文件");
-                }
-            };
-            if (!input.files[0]) return;
-            rd.readAsText(input.files[0]);
+            const f = input.files[0];
             input.value = ''; // 同一个文件可以再次选择
+            if (!f) return;
+            const rd = new FileReader();
+            rd.onload = async (e) => {
+                let data;
+                try { data = JSON.parse(e.target.result); } catch (err) { showToast("❌ 无法读取文件，请用「备份到文件」存的 .json"); return; }
+                if (!(data && data.version === 1 && Array.isArray(data.records))) { showToast("❌ 文件格式不正确"); return; }
+                if ((Number(data.schema) || 1) > SCHEMA) { alert('这份备份是新版本存的，请连上网络更新 app 后再导入。'); return; }
+                const when = data.exportedAt ? fmtDay(Date.parse(data.exportedAt)) : '未知时间';
+                if (!confirm(`导入会【覆盖】这台手机上现有的全部数据（${records.length} 条记录）。\n备份文件：${when}，${data.records.length} 条记录。\n\n导入前会自动存一份「导入前」，导错了可以还原回来。\n确定导入吗？`)) return;
+                if (!(await snapshotBefore('import'))) return;
+                try { applyData(data); } catch (err) { showToast('❌ ' + err.message); return; }
+                updateUI(); renderBackupList();
+                showToast("✅ 已导入全部数据（记录+库存+赊账）");
+            };
+            rd.readAsText(f);
+        }
+
+        // ── 备份页 ──
+        function daysSince(ts) { return Math.floor((Date.now() - ts) / 86400000); }
+        function renderBackupInfo() {
+            const el = document.getElementById('bk-file-info');
+            if (!el) return;
+            const t = meta.lastFileBackup;
+            el.innerHTML = t ? `上次备份到文件：${fmtDay(t)}（${daysSince(t) === 0 ? '今天' : daysSince(t) + ' 天前'}）`
+                             : '<b style="color:#b45309">还没有备份到文件过</b>';
+        }
+        function renderBackupReminder() {
+            const el = document.getElementById('bk-remind');
+            const t = meta.lastFileBackup;
+            const due = !readOnly && hasAnyData() && (!t || daysSince(t) >= REMIND_DAYS);
+            el.classList.toggle('hidden', !due);
+            if (due) el.innerText = t ? `💾 已经 ${daysSince(t)} 天没备份到文件了，点这里备份` : '💾 还没备份到文件过，点这里备份（存到 iCloud 最保险）';
+        }
+        async function renderBackupList() {
+            const el = document.getElementById('bk-list');
+            if (!el) return;
+            let list;
+            try { list = await listSnapshots(); }
+            catch (e) { el.innerHTML = `<div class="bk-help">❌ ${esc(e.message || e)}</div>`; return; }
+            if (!list.length) { el.innerHTML = '<div class="bk-help">还没有自动备份。有数据之后，每天第一次打开会自动存一份。</div>'; return; }
+            const nDaily = list.filter(x => x.reason === 'daily').length;
+            el.innerHTML = `<div class="bk-help" style="margin:0 0 4px;">共 ${list.length} 份（每日自动 ${nDaily} 份，其他 ${list.length - nDaily} 份）</div>` +
+                list.map(x => {
+                    const bad = x.count === null;
+                    const cls = x.reason === 'daily' ? 'daily' : (x.reason === 'corrupt' || x.reason === 'dropped') ? 'bad' : '';
+                    const btn = bad ? `<button onclick="downloadSnapshot('${esc(x.id)}')">下载</button>`
+                                    : `<button onclick="restoreSnapshot('${esc(x.id)}')"${readOnly ? ' disabled style="opacity:.4"' : ''}>还原</button>`;
+                    return `<div class="bk-row"><div>${fmtDay(x.at)}<span class="bk-tag ${cls}">${REASON_LABEL[x.reason] || x.reason}</span>
+                        <small>${bad ? '原始数据（读不到，可下载给人看）' : x.count + ' 条记录'}</small></div>${btn}</div>`;
+                }).join('');
+        }
+        function openBackup() {
+            renderBackupInfo(); renderBackupList();
+            document.getElementById('backup-modal').style.display = 'flex';
+        }
+
+        async function restoreSnapshot(id) {
+            if (readOnly) return saveData();
+            let snap;
+            try { snap = await getSnapshot(id); } catch (e) { showToast('❌ ' + (e.message || e)); return; }
+            if (!snap) { showToast('❌ 找不到这份备份'); renderBackupList(); return; }
+            let data;
+            try { data = JSON.parse(snap.raw); } catch (e) { showToast('❌ 这份备份读不到'); return; }
+            if (!confirm(`还原到 ${fmtDay(snap.at)}「${REASON_LABEL[snap.reason] || snap.reason}」那份（${snap.count} 条记录）？\n\n现在的数据（${records.length} 条）会先存一份「还原前」，还原错了可以再还原回来。`)) return;
+            if (!(await snapshotBefore('restore'))) return;
+            try { applyData(data); } catch (e) { showToast('❌ ' + e.message); return; }
+            updateUI(); renderBackupList(); renderBackupReminder();
+            showToast('✅ 已还原');
+        }
+        async function downloadSnapshot(id) {
+            const snap = await getSnapshot(id).catch(() => null);
+            if (!snap) return;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([snap.raw], { type: 'application/json' }));
+            a.download = `记账原始数据_${localDay(new Date(snap.at))}.json`;
+            a.click();
+        }
+
+        async function clearAllData() {
+            if (readOnly) return saveData();
+            if (!hasAnyData()) { showToast('没有数据可以清除'); return; }
+            const word = prompt(`⚠️ 会删掉这台手机上全部 ${records.length} 条记录、库存和欠款。\n清除前会自动存一份「清除前」，可以在这里还原。\n\n确定的话请输入：清除`);
+            if (word === null) return;
+            if (word.trim() !== '清除') { showToast('没有清除（输入的不是「清除」）'); return; }
+            if (!(await snapshotBefore('reset'))) return;
+            records = []; debts = []; balances = {};
+            TELCOS.forEach(t => balances[t] = 0);
+            saveData(); updateUI(); renderBackupList(); renderBackupReminder();
+            showToast('已清除。要找回：备份 → 找「清除前」→ 还原');
         }
 
         function editBalance(k) {
@@ -1020,11 +1307,32 @@
             document.getElementById('pwa-banner').classList.add('show');
         }
 
+        function startBackups() {
+            if (readOnly) {
+                const ro = document.getElementById('ro-banner');
+                if (readOnly === 'nospace') ro.innerText = '⚠️ 现在只能看：数据读取失败，手机空间不够先备份原始数据。请先清理手机空间，再完全关掉重新打开。';
+                ro.classList.remove('hidden');
+            }
+            renderBackupReminder();
+            // 请浏览器不要自动清掉这里的数据（Android / 已安装到主屏幕时有效）
+            if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+            runStartupBackup().catch(e => console.warn('自动备份失败', e)).then(() => {
+                if (loadNotice === 'upgrade') showToast('✅ 已更新，更新前的数据已自动备份');
+            });
+            if (loadNotice === 'corrupt') alert('⚠️ 有部分数据读不到。原始内容已自动存了一份「读取失败时」。\n可以在 💾 备份 里还原之前的「每日自动」备份。');
+            else if (loadNotice === 'dropped') showToast('⚠️ 去掉了几条坏掉的记录，修复前的数据已自动备份');
+            // App 从后台切回来（可能已经隔天）：补存今天的备份、更新提醒
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') { dailySnapshot().catch(() => {}); renderBackupReminder(); }
+            });
+        }
+
         // 注册 Service Worker（网络优先，保证打开就是最新版本）
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 
         window.onload = () => {
             initData(); toggleDebtMode(); resetRecordTime(); updateUI();
+            startBackups();
             // 已安装状态：隐藏安装按钮
             if (isInStandaloneMode) document.getElementById('nav-install-btn').style.display = 'none';
             // iOS: 延迟显示横幅
